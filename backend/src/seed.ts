@@ -1,9 +1,10 @@
 import { DataSource } from 'typeorm';
 import { Appointment, AppointmentStatus } from './appointments/appointment.entity';
-import { Customer } from './customers/customer.entity';
+import { Customer, CustomerRole } from './customers/customer.entity';
 import { Business } from './businesses/business.entity';
 import { Payment, PaymentStatus } from './payments/payments.entity';
 import { Service } from './services/service.entity';
+import * as bcrypt from 'bcrypt';
 
 const AppDataSource = new DataSource({
   type: 'sqlite',
@@ -80,6 +81,17 @@ async function seed() {
     'Ortega', 'Gil', 'Serrano', 'Blanco', 'Reyes', 'Mendoza', 'Suárez', 'Iglesias', 'Cano', 'Peña'];
 
   const customers: Customer[] = [];
+  const seededPassword = await bcrypt.hash('123456', 10);
+
+  await AppDataSource.getRepository(Customer).save({
+    name: 'Administrador',
+    email: 'admin@admin.com',
+    phone: '600000000',
+    password: seededPassword,
+    role: CustomerRole.ADMIN,
+    businessId: businesses[0].id,
+  });
+
   for (let i = 0; i < 100; i++) {
     const first = firstNames[i % firstNames.length];
     const last = lastNames[i % lastNames.length];
@@ -87,7 +99,7 @@ async function seed() {
       name: `${first} ${last}`,
       email: `cliente${i + 1}@gmail.com`,
       phone: `6${String(i + 1).padStart(8, '0')}`,
-      password: '123456',
+      password: seededPassword,
       businessId: businesses[i % businesses.length].id,
     });
     customers.push(customer);

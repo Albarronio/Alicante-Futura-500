@@ -24,7 +24,7 @@ export class Customer {
   @Column({ nullable: true })
   businessId!: number;
 
-  @Column()
+  @Column({ nullable: true })
   password!: string;
 
   @Column({

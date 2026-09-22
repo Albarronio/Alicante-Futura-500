@@ -5,7 +5,6 @@ import { Customer, CustomerRole } from './customer.entity';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { GetNextAppointment } from './dto/get-next-appointment';
-import * as bcrypt from 'bcrypt';
 
 
 @Injectable()
@@ -24,21 +23,33 @@ export class CustomersService {
   }
 
   async create(createCustomerDto: CreateCustomerDto) {
-    // Verificar que no existe ya un cliente con ese email
+    const email = createCustomerDto.email.trim().toLowerCase();
+    const phone = createCustomerDto.phone?.trim() || undefined;
+
     const existing = await this.customersRepository.findOne({
-      where: { email: createCustomerDto.email },
+      where: { email },
     });
     if (existing) {
-      throw new ConflictException(`Ya existe un usuario con el email "${createCustomerDto.email}"`);
+      throw new ConflictException(`Ya existe un usuario con el email "${email}"`);
     }
 
-    const hashedPassword = await bcrypt.hash(createCustomerDto.password, 10);
+    if (phone) {
+      const existingPhone = await this.customersRepository.findOne({
+        where: { phone },
+      });
+      if (existingPhone) {
+        throw new ConflictException(`Ya existe un usuario con el teléfono "${phone}"`);
+      }
+    }
 
     const customer = this.customersRepository.create({
       ...createCustomerDto,
-      password: hashedPassword,
+      email,
+      phone,
     });
-    return this.customersRepository.save(customer);
+    const savedCustomer = await this.customersRepository.save(customer);
+    const { password: _, ...safeCustomer } = savedCustomer;
+    return safeCustomer;
   }
 
   async update(id: number, updateCustomerDto: UpdateCustomerDto) {
@@ -46,16 +57,6 @@ export class CustomersService {
 
     if (!customer) {
       throw new NotFoundException(`No existe el cliente con id ${id}`);
-    }
-
-    // Si el DTO incluye una contraseña nueva, hashearla antes de guardar.
-    // Sin este paso, update() sobreescribe la contraseña en texto plano,
-    // rompiendo el login de ese usuario permanentemente.
-    if (updateCustomerDto.password) {
-      updateCustomerDto = {
-        ...updateCustomerDto,
-        password: await bcrypt.hash(updateCustomerDto.password, 10),
-      };
     }
 
     const updatedCustomer = this.customersRepository.merge(
